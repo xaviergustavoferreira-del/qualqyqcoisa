@@ -1,266 +1,628 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vida de Caminhoneiro Brasil 3D</title>
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body>
-  <!-- Canvas 3D Principal -->
-  <canvas id="game-canvas"></canvas>
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
 
-  <!-- Efeito visual de para-brisa na câmera interna (1ª pessoa) -->
-  <div id="wiper-overlay" class="hidden">
-    <div class="rain-glass" id="rain-glass"></div>
-    <div class="wiper-blade left" id="wiper-left"></div>
-    <div class="wiper-blade right" id="wiper-right"></div>
-  </div>
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  background: #0b1622;
+  color: #f4f7fa;
+}
 
-  <!-- Tela Inicial -->
-  <div id="start-screen" class="overlay-screen">
-    <div class="start-card">
-      <div class="br-badge">BRASIL 3D • SIMULADOR</div>
-      <h1>VIDA DE CAMINHONEIRO BRASIL</h1>
-      <p class="subtitle">
-        Comece com um caminhão simples em São Paulo, transporte cargas pelas rodovias e estradas de terra do país e construa a maior transportadora do Brasil!
-      </p>
+#game-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
 
-      <div class="start-actions">
-        <button id="btn-continue" class="btn btn-primary hidden">Continuar Carreira</button>
-        <button id="btn-play" class="btn btn-accent">Novo Jogo</button>
-        <button id="btn-reset-save" class="btn btn-danger hidden">Apagar Progresso Salvo</button>
-      </div>
+.hidden {
+  display: none !important;
+}
 
-      <div class="controls-guide">
-        <h3>Como Jogar</h3>
-        <div class="controls-grid">
-          <div><strong>W / S</strong> ou <strong>↑ / ↓</strong>: Acelerar e Frear/Ré</div>
-          <div><strong>A / D</strong> ou <strong>← / →</strong>: Virar o volante</div>
-          <div><strong>Espaço</strong>: Freio de mão</div>
-          <div><strong>Q / Z</strong>: Trocar marcha (ou modo Automático)</div>
-          <div><strong>E</strong>: Usar Posto, Oficina, Restaurante e Entregar</div>
-          <div><strong>F</strong>: Sair ou entrar no caminhão (andar a pé)</div>
-          <div><strong>C</strong>: Câmera (Externa, Cabine 1ª Pessoa, Panorâmica)</div>
-          <div><strong>L</strong>: Faróis &nbsp;|&nbsp; <strong>H</strong>: Buzina &nbsp;|&nbsp; <strong>K</strong>: Limpador</div>
-          <div><strong>1 / 2</strong>: Setas Esq/Dir &nbsp;|&nbsp; <strong>M</strong>: Mapa &nbsp;|&nbsp; <strong>P</strong>: Pausa</div>
-        </div>
-        <p class="mobile-tip">📱 No celular ou tablet, os botões na tela aparecem automaticamente!</p>
-      </div>
-    </div>
-  </div>
+/* Efeito de para-brisa em 1ª pessoa */
+#wiper-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  overflow: hidden;
+}
 
-  <!-- HUD em Jogo -->
-  <div id="hud" class="hidden">
-    <!-- Barra Superior -->
-    <div class="hud-top">
-      <div class="hud-stats">
-        <div class="stat-pill money"><span class="label">Saldo</span> <strong id="hud-money">R$ 15.000</strong></div>
-        <div class="stat-pill"><span class="label">Nível</span> <strong id="hud-level">1 • Novato</strong></div>
-        <div class="stat-pill"><span class="label">Região</span> <strong id="hud-city">São Paulo - SP</strong></div>
-        <div class="stat-pill"><span class="label">Clima</span> <strong id="hud-weather">12:00 • Sol</strong></div>
-      </div>
+.rain-glass {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background-image: radial-gradient(rgba(200, 230, 255, 0.35) 1.5px, transparent 1.5px);
+  background-size: 28px 28px;
+  transition: opacity 0.4s;
+}
 
-      <div class="hud-menu-buttons">
-        <button id="btn-jobs" class="hud-btn">📦 Cargas</button>
-        <button id="btn-map" class="hud-btn">🗺️ Mapa</button>
-        <button id="btn-garage" class="hud-btn">🔧 Garagem</button>
-        <button id="btn-shop" class="hud-btn">🚛 Loja</button>
-        <button id="btn-company" class="hud-btn">🏢 Empresa</button>
-        <button id="btn-ranking" class="hud-btn">🏆 Ranking</button>
-        <button id="btn-sound" class="hud-btn icon-only" title="Som">🔊</button>
-        <button id="btn-pause" class="hud-btn icon-only" title="Pausar">⏸️</button>
-      </div>
-    </div>
+.rain-glass.active {
+  opacity: 0.7;
+}
 
-    <!-- Missão / Carga Ativa -->
-    <div id="hud-job" class="hud-job hidden">
-      <div class="job-title" id="hud-job-title">Carga: Soja (18t)</div>
-      <div class="job-route" id="hud-job-route">São Paulo → Curitiba • Falta 420 km</div>
-      <div class="job-reward" id="hud-job-reward">Pagamento: R$ 8.500</div>
-    </div>
+.wiper-blade {
+  position: absolute;
+  bottom: -20px;
+  width: 8px;
+  height: 46vh;
+  background: linear-gradient(to top, #111, #2a2a2a);
+  border-radius: 4px;
+  transform-origin: bottom center;
+  transform: rotate(-48deg);
+  opacity: 0.85;
+}
 
-    <!-- GPS Minimapa (Esquerda) -->
-    <div id="minimap-container">
-      <canvas id="minimap-canvas" width="170" height="170"></canvas>
-      <div class="minimap-footer">
-        <span id="gps-speed-limit">80</span>
-        <span id="gps-dist">Sem rota</span>
-      </div>
-    </div>
+.wiper-blade.left { left: 26%; }
+.wiper-blade.right { left: 66%; }
 
-    <!-- Notificações Flutuantes -->
-    <div id="toast-container"></div>
+/* Tela Inicial */
+.overlay-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: radial-gradient(circle at top, rgba(16, 68, 46, 0.88), rgba(8, 15, 28, 0.96));
+  backdrop-filter: blur(6px);
+}
 
-    <!-- Aviso Contextual de Interação -->
-    <button id="context-prompt" class="context-prompt hidden">
-      [E] Interagir
-    </button>
+.start-card {
+  max-width: 760px;
+  width: 100%;
+  max-height: 94vh;
+  overflow-y: auto;
+  background: rgba(14, 24, 38, 0.92);
+  border: 2px solid #f7c948;
+  border-radius: 18px;
+  padding: 28px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
 
-    <!-- Painel do Caminhão (Inferior Direito) -->
-    <div id="dashboard" class="dashboard">
-      <div class="dash-indicators">
-        <span id="ind-left" class="ind">◀</span>
-        <span id="ind-lights" class="ind">💡</span>
-        <span id="ind-brake" class="ind active">🅿️</span>
-        <span id="ind-wipers" class="ind">🌧️</span>
-        <span id="ind-right" class="ind">▶</span>
-        <button id="ind-camera" class="ind-btn" title="Mudar Câmera (C)">🎥</button>
-        <button id="ind-trans" class="ind-btn" title="Alternar Automático/Manual">AUTO</button>
-      </div>
+.br-badge {
+  display: inline-block;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #009c3b, #ffdf00, #002776);
+  color: #08121f;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
 
-      <div class="dash-main">
-        <div class="speed-box">
-          <div id="hud-speed">0</div>
-          <small>km/h</small>
-        </div>
-        <div class="gear-box">
-          <span class="label">Marcha</span>
-          <strong id="hud-gear">N</strong>
-        </div>
-      </div>
+.start-card h1 {
+  margin: 12px 0 8px;
+  font-size: clamp(24px, 4vw, 38px);
+  color: #ffdf00;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.5);
+}
 
-      <div class="dash-bars">
-        <div class="bar-row"><span>RPM</span><div class="bar-track"><div id="hud-rpm-bar" class="bar-fill rpm"></div></div></div>
-        <div class="bar-row"><span>Comb.</span><div class="bar-track"><div id="hud-fuel-bar" class="bar-fill fuel"></div></div></div>
-        <div class="bar-row"><span>Lataria</span><div class="bar-track"><div id="hud-damage-bar" class="bar-fill health"></div></div></div>
-        <div class="bar-row"><span>Energia</span><div class="bar-track"><div id="hud-energy-bar" class="bar-fill energy"></div></div></div>
-      </div>
-    </div>
+.subtitle {
+  color: #cbd5e1;
+  font-size: 15px;
+  line-height: 1.5;
+  margin-bottom: 20px;
+}
 
-    <!-- Controles Touch para Celular -->
-    <div id="touch-controls" class="hidden">
-      <div class="touch-left">
-        <button id="touch-left" class="touch-btn steer">◀</button>
-        <button id="touch-right" class="touch-btn steer">▶</button>
-      </div>
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin-bottom: 22px;
+}
 
-      <div class="touch-center-bar">
-        <button id="touch-exit" class="touch-mini">🚶 Sair/Entrar</button>
-        <button id="touch-cam" class="touch-mini">🎥 Câmera</button>
-        <button id="touch-lights" class="touch-mini">💡 Farol</button>
-        <button id="touch-horn" class="touch-mini">📢 Buzina</button>
-        <button id="touch-wiper" class="touch-mini">🌧️ Limpador</button>
-        <button id="touch-handbrake" class="touch-mini">🅿️ Freio Mão</button>
-      </div>
+.controls-guide {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 14px 18px;
+  text-align: left;
+}
 
-      <div class="touch-right">
-        <div class="touch-gears">
-          <button id="touch-gear-up" class="touch-mini">+</button>
-          <button id="touch-gear-down" class="touch-mini">-</button>
-        </div>
-        <button id="touch-brake" class="touch-btn pedal brake">FREIO<br>RÉ</button>
-        <button id="touch-gas" class="touch-btn pedal gas">ACEL.</button>
-      </div>
-    </div>
-  </div>
+.controls-guide h3 {
+  margin: 0 0 10px;
+  color: #7dd3fc;
+  font-size: 15px;
+}
 
-  <!-- MODAIS -->
-  <div id="modal-backdrop" class="modal-backdrop hidden">
-    <!-- Modal Cargas -->
-    <div id="modal-jobs" class="modal hidden">
-      <div class="modal-header">
-        <h2>📦 Agência de Cargas & Fretes</h2>
-        <button class="modal-close" data-close="modal-jobs">✕</button>
-      </div>
-      <div class="modal-body" id="jobs-list"></div>
-    </div>
+.controls-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px 16px;
+  font-size: 13px;
+  color: #e2e8f0;
+}
 
-    <!-- Modal Loja de Caminhões -->
-    <div id="modal-shop" class="modal hidden">
-      <div class="modal-header">
-        <h2>🚛 Concessionária Brasil</h2>
-        <button class="modal-close" data-close="modal-shop">✕</button>
-      </div>
-      <div class="modal-body" id="shop-list"></div>
-    </div>
+.mobile-tip {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: #fde047;
+}
 
-    <!-- Modal Garagem & Personalização -->
-    <div id="modal-garage" class="modal hidden">
-      <div class="modal-header">
-        <h2>🔧 Garagem & Personalização</h2>
-        <button class="modal-close" data-close="modal-garage">✕</button>
-      </div>
-      <div class="modal-body" id="garage-content"></div>
-    </div>
+/* Botões Padrão */
+.btn {
+  border: none;
+  border-radius: 10px;
+  padding: 11px 20px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  background: #27374d;
+  color: #fff;
+  transition: transform 0.12s, background 0.15s;
+}
 
-    <!-- Modal Mapa Interativo -->
-    <div id="modal-map" class="modal hidden modal-wide">
-      <div class="modal-header">
-        <h2>🗺️ Mapa Rodoviário do Brasil</h2>
-        <button class="modal-close" data-close="modal-map">✕</button>
-      </div>
-      <div class="modal-body map-layout">
-        <canvas id="fullmap-canvas" width="520" height="520"></canvas>
-        <div id="map-sidebar" class="map-sidebar"></div>
-      </div>
-    </div>
+.btn:hover { background: #364b68; transform: translateY(-1px); }
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: #009c3b; }
+.btn-primary:hover { background: #00b846; }
+.btn-accent { background: #eab308; color: #0f172a; }
+.btn-accent:hover { background: #facc15; }
+.btn-danger { background: #dc2626; }
+.btn-danger:hover { background: #ef4444; }
+.btn-small { padding: 7px 12px; font-size: 13px; }
 
-    <!-- Modal Transportadora -->
-    <div id="modal-company" class="modal hidden">
-      <div class="modal-header">
-        <h2>🏢 Minha Transportadora</h2>
-        <button class="modal-close" data-close="modal-company">✕</button>
-      </div>
-      <div class="modal-body" id="company-content"></div>
-    </div>
+/* HUD */
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
 
-    <!-- Modal Ranking e Conquistas -->
-    <div id="modal-ranking" class="modal hidden">
-      <div class="modal-header">
-        <h2>🏆 Ranking & Conquistas</h2>
-        <button class="modal-close" data-close="modal-ranking">✕</button>
-      </div>
-      <div class="modal-body" id="ranking-content"></div>
-    </div>
+#hud button {
+  pointer-events: auto;
+}
 
-    <!-- Modal Serviços (Posto / Oficina / Restaurante) -->
-    <div id="modal-service" class="modal hidden">
-      <div class="modal-header">
-        <h2 id="service-title">⛽ Serviço na Estrada</h2>
-        <button class="modal-close" data-close="modal-service">✕</button>
-      </div>
-      <div class="modal-body" id="service-content"></div>
-    </div>
+.hud-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+}
 
-    <!-- Modal Pausa -->
-    <div id="modal-pause" class="modal hidden">
-      <div class="modal-header">
-        <h2>⏸️ Jogo Pausado</h2>
-        <button class="modal-close" data-close="modal-pause">✕</button>
-      </div>
-      <div class="modal-body pause-menu">
-        <button id="btn-resume" class="btn btn-primary">Continuar Dirigindo</button>
-        <button id="btn-toggle-touch" class="btn">Alternar Controles na Tela (Celular)</button>
-        <button id="btn-toggle-quality" class="btn">Qualidade Gráfica: <span id="quality-label">Alta</span></button>
-        <button id="btn-save-now" class="btn">💾 Salvar Progresso</button>
-        <button id="btn-restart" class="btn btn-danger">🔄 Reiniciar Carreira</button>
-      </div>
-    </div>
+.hud-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 
-    <!-- Modal Vitória / Derrota -->
-    <div id="modal-end" class="modal hidden">
-      <div class="modal-header">
-        <h2 id="end-title">🏆 Parabéns!</h2>
-      </div>
-      <div class="modal-body end-body">
-        <p id="end-desc"></p>
-        <div id="end-stats" class="end-stats"></div>
-        <div class="end-actions">
-          <button id="btn-end-continue" class="btn btn-primary">Continuar Jogando Livremente</button>
-          <button id="btn-end-restart" class="btn btn-accent">Nova Carreira</button>
-        </div>
-      </div>
-    </div>
-  </div>
+.stat-pill {
+  background: rgba(10, 18, 30, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  padding: 6px 11px;
+  font-size: 13px;
+  backdrop-filter: blur(4px);
+}
 
-  <!-- Three.js + Módulos do Jogo -->
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-  <script defer src="src/data.js"></script>
-  <script defer src="src/audio.js"></script>
-  <script defer src="src/world.js"></script>
-  <script defer src="src/vehicles.js"></script>
-  <script defer src="src/ui.js"></script>
-  <script defer src="src/game.js"></script>
-</body>
-</html>
+.stat-pill .label {
+  color: #94a3b8;
+  font-size: 11px;
+  display: block;
+}
+
+.stat-pill.money strong { color: #4ade80; font-size: 15px; }
+
+.hud-menu-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hud-btn {
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #f8fafc;
+  padding: 7px 11px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hud-btn:hover { background: rgba(30, 58, 95, 0.95); border-color: #facc15; }
+
+/* Card de Missão Ativa */
+.hud-job {
+  position: absolute;
+  top: 64px;
+  left: 14px;
+  background: rgba(10, 22, 36, 0.86);
+  border-left: 4px solid #facc15;
+  border-radius: 8px;
+  padding: 8px 12px;
+  max-width: 310px;
+  font-size: 13px;
+}
+
+.job-title { font-weight: 700; color: #fde047; }
+.job-route { color: #e2e8f0; margin-top: 2px; }
+.job-reward { color: #4ade80; font-weight: 700; margin-top: 2px; }
+
+/* Minimapa */
+#minimap-container {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  width: 174px;
+  background: rgba(10, 18, 30, 0.86);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 14px;
+  padding: 6px;
+}
+
+#minimap-canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  display: block;
+  background: #0c1824;
+}
+
+.minimap-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#gps-speed-limit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  color: #111;
+  border: 3px solid #dc2626;
+  font-size: 11px;
+}
+
+/* Painel do Caminhão */
+.dashboard {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  width: 245px;
+  background: rgba(10, 16, 28, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 14px;
+  padding: 10px 12px;
+  backdrop-filter: blur(5px);
+}
+
+.dash-indicators {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.ind { opacity: 0.25; font-size: 14px; transition: opacity 0.12s; }
+.ind.active { opacity: 1; text-shadow: 0 0 8px #fde047; }
+.ind-btn {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dash-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.speed-box { display: flex; align-items: baseline; gap: 5px; }
+#hud-speed { font-size: 36px; font-weight: 800; line-height: 1; color: #38bdf8; }
+
+.gear-box {
+  text-align: center;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 4px 12px;
+  border-radius: 8px;
+}
+.gear-box .label { display: block; font-size: 10px; color: #94a3b8; }
+.gear-box strong { font-size: 20px; color: #facc15; }
+
+.dash-bars { display: flex; flex-direction: column; gap: 4px; }
+.bar-row { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #cbd5e1; }
+.bar-row span { width: 42px; }
+.bar-track { flex: 1; height: 7px; background: rgba(255, 255, 255, 0.12); border-radius: 99px; overflow: hidden; }
+.bar-fill { height: 100%; width: 100%; transition: width 0.1s; }
+.bar-fill.rpm { background: linear-gradient(90deg, #22c55e, #eab308, #ef4444); width: 15%; }
+.bar-fill.fuel { background: #f59e0b; }
+.bar-fill.health { background: #22c55e; }
+.bar-fill.energy { background: #38bdf8; }
+
+/* Notificações */
+#toast-container {
+  position: absolute;
+  top: 72px;
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 310px;
+}
+
+.toast {
+  background: rgba(15, 23, 42, 0.94);
+  border-left: 4px solid #38bdf8;
+  padding: 9px 13px;
+  border-radius: 8px;
+  font-size: 13px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  animation: slideIn 0.25s ease;
+}
+
+.toast.success { border-color: #22c55e; }
+.toast.warn { border-color: #f59e0b; }
+.toast.danger { border-color: #ef4444; }
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Botão Contextual */
+.context-prompt {
+  position: absolute;
+  bottom: 205px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #009c3b, #16a34a);
+  color: #fff;
+  border: 2px solid #fde047;
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5);
+  animation: pulse 1.3s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { transform: translateX(-50%) scale(1); }
+  50% { transform: translateX(-50%) scale(1.05); }
+}
+
+/* Controles Touch */
+#touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+}
+
+#touch-controls button { pointer-events: auto; }
+
+.touch-left {
+  position: absolute;
+  bottom: 18px;
+  left: 16px;
+  display: flex;
+  gap: 12px;
+}
+
+.touch-right {
+  position: absolute;
+  bottom: 18px;
+  right: 16px;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.touch-gears {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.touch-btn {
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(15, 23, 42, 0.68);
+  color: #fff;
+  font-weight: 800;
+  border-radius: 16px;
+  backdrop-filter: blur(4px);
+}
+
+.touch-btn:active, .touch-btn.pressed {
+  background: rgba(250, 204, 21, 0.5);
+  border-color: #fde047;
+}
+
+.touch-btn.steer { width: 68px; height: 68px; font-size: 24px; }
+.touch-btn.pedal { width: 68px; height: 92px; font-size: 13px; }
+.touch-btn.pedal.gas { background: rgba(22, 163, 74, 0.55); }
+.touch-btn.pedal.brake { background: rgba(220, 38, 38, 0.55); }
+
+.touch-center-bar {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  max-width: 44vw;
+}
+
+.touch-mini {
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #fff;
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Modais */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(4, 10, 18, 0.78);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.modal {
+  width: 100%;
+  max-width: 680px;
+  max-height: 88vh;
+  background: #0f1b2d;
+  border: 2px solid #334155;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+}
+
+.modal-wide { max-width: 900px; }
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
+  background: #16263d;
+  border-bottom: 1px solid #2a3e5c;
+}
+
+.modal-header h2 { margin: 0; font-size: 18px; color: #fde047; }
+
+.modal-close {
+  background: #334155;
+  border: none;
+  color: #fff;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.modal-body {
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card-item {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.card-info h4 { margin: 0 0 4px; font-size: 15px; color: #fff; }
+.card-info p { margin: 0; font-size: 13px; color: #cbd5e1; }
+
+.swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  cursor: pointer;
+}
+
+.map-layout {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+#fullmap-canvas {
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  background: #0a1929;
+  border-radius: 12px;
+  border: 1px solid #334155;
+  cursor: pointer;
+}
+
+.map-sidebar {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pause-menu, .end-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+}
+
+.end-stats {
+  background: rgba(255, 255, 255, 0.06);
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.end-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+  #minimap-container { width: 120px; bottom: 110px; }
+  .dashboard { width: 185px; bottom: 120px; padding: 8px; }
+  #hud-speed { font-size: 26px; }
+  .hud-job { top: 96px; max-width: 220px; font-size: 11px; }
+  .hud-btn { padding: 5px 8px; font-size: 11px; }
+}
